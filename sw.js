@@ -1,4 +1,4 @@
-const CACHE = 'yes-or-no-b3041f8b95';
+const CACHE = 'yes-or-no-b65422a85a';
 const FICHIERS = ['./', 'manifest.webmanifest', 'icone-180.png', 'icone-192.png', 'icone-512.png'];
 const ATTENTE = 2000;
 
