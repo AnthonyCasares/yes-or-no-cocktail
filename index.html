@@ -962,6 +962,9 @@ select.champ {
 .grid-flow-col {
   grid-auto-flow: column;
 }
+.grid-cols-1 {
+  grid-template-columns: repeat(1, minmax(0, 1fr));
+}
 .grid-cols-2 {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
@@ -1547,6 +1550,10 @@ dialog h2:focus-visible {
   }
   .cran-tete {
     font-size: 1rem;
+    line-height: 1;
+  }
+  .cran-nom {
+    padding: 0;
   }
   #liste-verre li {
     min-height: 34px;
@@ -1994,7 +2001,7 @@ dialog h2:focus-visible {
 </dialog>
 
 <dialog id="note" class="feuille" aria-labelledby="note-titre">
-  <div class="grid gap-3 pb-1.5 couche:gap-2 couche:pb-0">
+  <div class="grid grid-cols-1 gap-3 pb-1.5 couche:gap-2 couche:pb-0">
     <div class="flex items-center gap-3">
       <h2 id="note-titre" class="min-w-0 flex-1 break-words text-2xl font-extrabold leading-tight" tabindex="-1"></h2>
       <button type="button" data-a="fermer" class="carre -mr-1" aria-label="Revenir au verre"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
@@ -2099,7 +2106,7 @@ dialog h2:focus-visible {
 <div id="pluie" aria-hidden="true"></div>
 
 <div id="toast" role="status" class="fixed inset-x-3 top-[max(10px,env(safe-area-inset-top))] z-50 mx-auto flex max-w-[30rem] items-center gap-3 rounded-2xl bg-ivoire py-2 pl-4 pr-2 text-xl font-extrabold text-nuit shadow-2xl" hidden>
-  <p id="toast-texte" class="min-w-0 flex-1"></p>
+  <p id="toast-texte" class="min-w-0 flex-1 break-words"></p>
   <button id="toast-retablir" type="button" data-a="retablir" class="min-h-[44px] shrink-0 rounded-xl bg-prune px-3 text-lg text-ivoire">Rétablir</button>
 </div>
 
@@ -2209,7 +2216,7 @@ dialog h2:focus-visible {
 
   function moderniser(ancienne, version) {
     if (version === VERSION) return ancienne;
-    const liste = ancienne.map(i => ({ ...i, twist: i.twist && /tabasco|cornichon/i.test(i.nom) }));
+    const liste = ancienne.map(i => ({ ...i, twist: i.twist && (i.cat !== 'twist' || /tabasco|cornichon/i.test(i.nom)) }));
     if (version === 3) return liste;
     const blanc = liste.some(i => i.cat === 'base' && /rhum blanc/i.test(i.nom));
     return liste.map(i => {
@@ -2246,6 +2253,7 @@ dialog h2:focus-visible {
   function charger(e) {
     const liste = (Array.isArray(e?.ingredients) ? e.ingredients : LISTE).map(nettoyer).filter(Boolean);
     const ingredients = moderniser(liste, e?.version);
+    const [brouillon = null] = moderniser(CLES.includes(e?.brouillon?.cat) ? [e.brouillon] : [], e?.version);
     return {
       version: VERSION,
       mode: e?.mode === 'sans' ? 'sans' : 'avec',
@@ -2254,7 +2262,7 @@ dialog h2:focus-visible {
       majListe: e?.majListe > 2 ? Number(e.majListe) : empreinte(ingredients) === empreinte(LISTE.map(nettoyer)) ? 0 : 2,
       parties: lireParties(e?.parties),
       partie: partieValide(e?.partie) ? reprendrePartie(e.partie, e.version) : null,
-      brouillon: CLES.includes(e?.brouillon?.cat) ? e.brouillon : null
+      brouillon
     };
   }
 
