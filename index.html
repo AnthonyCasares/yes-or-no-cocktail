@@ -339,6 +339,7 @@ html {
 body {
   min-height: 100%;
   overflow-x: hidden;
+  overscroll-behavior-y: none;
   touch-action: manipulation;
   background:
       radial-gradient(90% 420px at 50% 0, rgba(255, 196, 120, .22), transparent),
@@ -349,7 +350,7 @@ button, a, label, select {
   touch-action: manipulation;
 }
 body.fige:not(:has(dialog[open])) {
-  touch-action: pinch-zoom;
+  touch-action: none;
 }
 :focus-visible {
   outline: 3px solid #ffd166;
@@ -1453,7 +1454,6 @@ dialog h2:focus-visible {
   background: linear-gradient(var(--haut), var(--bas));
   box-shadow: 0 0 22px var(--lueur), inset 0 0 26px var(--lueur), 0 7px 0 var(--levre);
   transition: transform .07s, box-shadow .07s, opacity .2s;
-  touch-action: none;
 }
 .touche:active {
   transform: translateY(5px);
@@ -2249,7 +2249,7 @@ dialog h2:focus-visible {
   let etat = charger(lire());
   let sauvegarde = true;
   let occupe = false;
-  let garde = 0;
+  let garde = Date.now() + REPIT;
   let annulation = null;
   let coche = false;
   let doigt = null;
@@ -3029,7 +3029,8 @@ dialog h2:focus-visible {
   }
 
   async function dessinerTableau() {
-    await Promise.all(['400 60px "Tilt Neon"', '600 38px "Barlow Condensed"', '800 60px "Barlow Condensed"'].map(f => document.fonts.load(f)));
+    const polices = ['400 60px "Tilt Neon"', '600 38px "Barlow Condensed"', '800 60px "Barlow Condensed"'].map(f => document.fonts.load(f));
+    await Promise.race([Promise.allSettled(polices), pause(2000)]);
     const mesure = document.createElement('canvas').getContext('2d');
     mesure.font = `600 38px ${CORPS}`;
     const pages = [];
@@ -3291,14 +3292,17 @@ dialog h2:focus-visible {
     scrollTo(0, 0);
   });
 
-  addEventListener('storage', e => {
-    if (e.key !== CLE || !e.newValue) return;
+  function relire() {
+    cacherToast();
     etat = charger(lire());
     rendre();
-  });
+  }
 
-  const figer = () => document.body.classList.toggle('fige', document.documentElement.scrollHeight <= innerHeight);
-  addEventListener('resize', figer);
+  addEventListener('storage', e => { if (e.key === CLE && e.newValue) relire(); });
+  addEventListener('pageshow', e => { if (e.persisted) relire(); });
+
+  const figer = () => document.body.classList.toggle('fige', document.documentElement.scrollHeight <= Math.ceil(visualViewport.height));
+  for (const vue of [window, visualViewport]) vue.addEventListener('resize', figer);
   new ResizeObserver(figer).observe(document.body);
 
   const eveiller = () => {

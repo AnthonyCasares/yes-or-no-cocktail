@@ -1,10 +1,9 @@
-const CACHE = 'yes-or-no-b65422a85a';
-const FICHIERS = ['./', 'manifest.webmanifest', 'icone-180.png', 'icone-192.png', 'icone-512.png'];
+const CACHE = 'yes-or-no-4420e8182d';
 const ATTENTE = 2000;
 
 addEventListener('install', e => e.waitUntil((async () => {
   const cache = await caches.open(CACHE);
-  await cache.addAll(FICHIERS.map(f => new Request(f, { cache: 'no-cache' })));
+  await cache.addAll(['./', 'manifest.webmanifest'].map(f => new Request(f, { cache: 'no-cache' })));
   await skipWaiting();
 })()));
 
