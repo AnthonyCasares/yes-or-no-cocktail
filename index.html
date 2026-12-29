@@ -903,6 +903,9 @@ select.champ {
 .min-w-0 {
   min-width: 0px;
 }
+.min-w-\[1\.4rem\] {
+  min-width: 1.4rem;
+}
 .max-w-\[28rem\] {
   max-width: 28rem;
 }
@@ -1191,6 +1194,9 @@ select.champ {
 }
 .text-center {
   text-align: center;
+}
+.text-right {
+  text-align: right;
 }
 .font-corps {
   font-family: "Barlow Condensed", "Arial Narrow", Arial, sans-serif;
@@ -2051,7 +2057,7 @@ dialog h2:focus-visible {
       </label>
     </div>
     <label class="coche"><input id="f-alcool" type="checkbox"><span><b class="font-extrabold">Alcool</b><br><span class="text-base text-poudre">Jamais servi en mode sans alcool</span></span></label>
-    <label class="coche"><input id="f-twist" type="checkbox"><span><b class="font-extrabold">Twist difficile</b><br><span class="text-base text-poudre">Un tour sur deux en mode sans alcool</span></span></label>
+    <label class="coche"><input id="f-twist" type="checkbox"><span><b class="font-extrabold">Twist difficile</b><br><span class="text-base text-poudre">Compte comme un alcool pour le +2</span></span></label>
     <p id="f-role" class="text-center text-base text-or" aria-live="polite"></p>
     <div class="grid grid-cols-2 gap-3 pb-1.5">
       <button type="button" data-a="fermer" class="plaque plaque-sombre min-h-[54px] text-xl">Annuler</button>
@@ -2106,9 +2112,11 @@ dialog h2:focus-visible {
   const NO_MAX = 3;
   const TOURS_MAX = 6;
   const ALCOOLS_MAX = 2;
-  const SANS_MAX = 2;
+  const DURS_MIN = 2;
+  const LIMITES = { avec: 3, sans: 2 };
   const SOFTS_MAX = 2;
   const CLE = 'yes-or-no-cocktail';
+  const VERSION = 4;
   const DEFILE = 380;
   const REPIT = 450;
   const NOM_MAX = 20;
@@ -2131,7 +2139,7 @@ dialog h2:focus-visible {
       trace: '<path d="M6 8h12l-1.300 12.200a2 2 0 0 1-2 1.800H9.300a2 2 0 0 1-2-1.800zM12.500 8 14 2.500h3.500M6.600 13.500h10.800"/>'
     },
     twist: {
-      titre: 'Twist / Piège', couleur: '#f2ff4d', dose: '1 cl', alcool: false, twist: true,
+      titre: 'Twist / Piège', couleur: '#f2ff4d', dose: '1 cl', alcool: false, twist: false,
       trace: '<path d="M13.500 2 5 13.500h6L9.500 22 19 10h-6.500z"/>'
     }
   };
@@ -2161,11 +2169,11 @@ dialog h2:focus-visible {
     { nom: 'Thé glacé', cat: 'soft', dose: '10 cl' },
     { nom: 'Tonic', cat: 'soft', dose: '10 cl' },
     { nom: 'Ginger beer', cat: 'soft', dose: '10 cl' },
-    { nom: 'Citron vert pur', cat: 'twist', dose: '2 cl', twist: true },
-    { nom: 'Menthe', cat: 'twist', dose: '6 feuilles', twist: true },
+    { nom: 'Citron vert pur', cat: 'twist', dose: '2 cl' },
+    { nom: 'Menthe', cat: 'twist', dose: '6 feuilles' },
     { nom: 'Tabasco', cat: 'twist', dose: '3 gouttes', twist: true },
     { nom: 'Jus de cornichon', cat: 'twist', dose: '1 cl', twist: true },
-    { nom: 'Gingembre râpé', cat: 'twist', dose: '1 pincée', twist: true }
+    { nom: 'Gingembre râpé', cat: 'twist', dose: '1 pincée' }
   ];
 
   const $ = id => document.getElementById(id);
@@ -2199,7 +2207,10 @@ dialog h2:focus-visible {
       && (p.phase === 'tour' ? !!nettoyer(p.tire) : p.phase === 'verre' && p.tours.length > 0);
   }
 
-  function moderniser(liste) {
+  function moderniser(ancienne, version) {
+    if (version === VERSION) return ancienne;
+    const liste = ancienne.map(i => ({ ...i, twist: i.twist && /tabasco|cornichon/i.test(i.nom) }));
+    if (version === 3) return liste;
     const blanc = liste.some(i => i.cat === 'base' && /rhum blanc/i.test(i.nom));
     return liste.map(i => {
       if (i.cat !== 'base') return i;
@@ -2223,21 +2234,26 @@ dialog h2:focus-visible {
     };
   }
 
+  function reprendrePartie(p, version) {
+    const [tire = null] = moderniser(p.tire ? [p.tire] : [], version);
+    return { ...p, joueur: nommer(p.joueur) || 'Joueur', tire, tours: moderniser(p.tours, version) };
+  }
+
   const lireParties = liste => (Array.isArray(liste) ? liste : []).map(nettoyerPartie).filter(Boolean);
 
   const empreinte = liste => liste.map(i => JSON.stringify(i)).sort().join();
 
   function charger(e) {
     const liste = (Array.isArray(e?.ingredients) ? e.ingredients : LISTE).map(nettoyer).filter(Boolean);
-    const ingredients = e?.version === 3 ? liste : moderniser(liste);
+    const ingredients = moderniser(liste, e?.version);
     return {
-      version: 3,
+      version: VERSION,
       mode: e?.mode === 'sans' ? 'sans' : 'avec',
       cat: CLES.includes(e?.cat) ? e.cat : 'base',
       ingredients,
       majListe: e?.majListe > 2 ? Number(e.majListe) : empreinte(ingredients) === empreinte(LISTE.map(nettoyer)) ? 0 : 2,
       parties: lireParties(e?.parties),
-      partie: partieValide(e?.partie) ? { ...e.partie, joueur: nommer(e.partie.joueur) || 'Joueur' } : null,
+      partie: partieValide(e?.partie) ? reprendrePartie(e.partie, e.version) : null,
       brouillon: CLES.includes(e?.brouillon?.cat) ? e.brouillon : null
     };
   }
@@ -2292,7 +2308,7 @@ dialog h2:focus-visible {
     if (occupee) return;
     while (envois[nom] === 'encore') {
       envois[nom] = 'cours';
-      const envoi = JSON.stringify(nom === 'liste' ? { maj: etat.majListe, ingredients: etat.ingredients } : { parties: etat.parties });
+      const envoi = JSON.stringify(nom === 'liste' ? { version: VERSION, maj: etat.majListe, ingredients: etat.ingredients } : { parties: etat.parties });
       try {
         await nuage.doc(nom).set(JSON.parse(envoi));
         if (nom === 'soiree') enBase = envoi;
@@ -2334,7 +2350,7 @@ dialog h2:focus-visible {
     if (!q.metadata.hasPendingWrites) enBase = JSON.stringify({ parties: distantes });
     etat.parties = reunir(etat.parties, distantes);
     if (majListe > etat.majListe && Array.isArray(lus.liste.ingredients)) {
-      etat.ingredients = lus.liste.ingredients.map(nettoyer).filter(Boolean);
+      etat.ingredients = moderniser(lus.liste.ingredients.map(nettoyer).filter(Boolean), lus.liste.version || 3);
       etat.majListe = majListe;
       if (Number($('fiche').dataset.index) >= 0) $('fiche').close();
     }
@@ -2355,17 +2371,19 @@ dialog h2:focus-visible {
   const proposables = () => etat.ingredients.filter(i => !estDepart(i) && (etat.mode === 'avec' || !i.alcool));
   const pareil = (a, b) => !a.nom.localeCompare(b.nom, 'fr', { sensitivity: 'base', ignorePunctuation: true });
 
-  const compte = i => (etat.mode === 'avec' ? i.alcool : i.twist);
+  const compte = i => (etat.mode === 'avec' ? i.alcool : i.twist || i.cat === 'twist');
   const gardes = p => p.tours.filter(t => t.oui);
   const refus = p => p.tours.length - gardes(p).length;
   const contenu = p => [...p.depart, ...gardes(p)];
   const alcools = p => gardes(p).filter(i => i.alcool).length;
-  const bonus = p => (alcools(p) < ALCOOLS_MAX ? 1 : 2);
+  const durs = p => gardes(p).filter(i => i.alcool || i.twist).length;
+  const bonus = p => (etat.mode === 'avec' && durs(p) >= DURS_MIN ? 2 : 1);
   const verser = i => [i.nom, i.dose].filter(Boolean).join(' ');
 
   const jouees = () => etat.parties.filter(p => !p.efface);
   const rendu = p => (p.bu ? MISE + p.niveau - 1 : 0);
-  const sansAlcool = j => (etat.mode === 'sans' && j ? j.parties.filter(p => p.mode === 'sans').length : 0);
+  const faites = j => (j ? j.parties.filter(p => p.mode === etat.mode).length : 0);
+  const complet = j => faites(j) >= LIMITES[etat.mode];
 
   function caisse() {
     const recu = jouees().length * MISE;
@@ -2468,7 +2486,7 @@ dialog h2:focus-visible {
     const effet = monte ? 'pop' : '';
     $('niveau').innerHTML = `${etat.mode === 'sans' ? "<p class=\"text-xl\">S'il boit tout</p>" : `
       <p class="flex items-center gap-2 text-xl">Niveau <b class="neon inline-block font-neon text-[2.1rem] font-normal leading-none [--c:#ffb52e] ${effet}">${n}</b></p>
-      <p class="whitespace-nowrap text-base text-poudre">${alcools(p) ? `+ ${pluriel(alcools(p), 'alcool')}` : ''}</p>`}
+      <p class="whitespace-nowrap text-base text-poudre">${durs(p) ? `+ ${pluriel(durs(p), 'dur')}` : ''}</p>`}
       <p class="ml-auto flex items-center gap-2 whitespace-nowrap text-xl font-extrabold ${effet}">${pieces(MISE + n)}${nbPieces(MISE + n)}</p>`;
   }
 
@@ -2503,8 +2521,8 @@ dialog h2:focus-visible {
     $('depart').textContent = departs.length ? `Dans chaque verre\u00a0: ${depart}` : '';
     const gain = (titre, n, detail) => [titre, pieces(MISE + n), nbPieces(MISE + n), detail];
     const cartes = etat.mode === 'avec'
-      ? [gain('Niveau 1', 1, '0 ou 1 alcool en plus'), gain('Niveau 2', 2, `${ALCOOLS_MAX} alcools en plus`)]
-      : [gain("S'il boit tout", 1, 'sa mise + 1'), ['Limite', '&nbsp;', `${SANS_MAX} parties`, 'par personne']];
+      ? [gain('Niveau 1', 1, '0 ou 1 truc dur'), gain('Niveau 2', 2, `${DURS_MIN} ou ${YES_MAX} trucs durs`)]
+      : [gain("S'il boit tout", 1, 'sa mise + 1'), ['Limite', '&nbsp;', `${LIMITES.sans} parties`, 'par personne']];
     $('gains').innerHTML = cartes.map(([titre, image, gros, detail]) => `
       <li class="panneau px-1 py-2.5 court:py-1 couche:py-0.5">
         <p class="text-base text-poudre">${titre}</p>
@@ -2605,9 +2623,8 @@ dialog h2:focus-visible {
       .sort((a, b) => b.parties.at(-1).id - a.parties.at(-1).id);
     $('q-inscrits').hidden = !liste.length;
     $('q-limite').hidden = true;
-    const dire = j => (sansAlcool(j) >= SANS_MAX ? 'limite atteinte' : signe(j.net));
-    const buvait = j => etat.mode === 'avec' && j.parties.at(-1).mode === 'sans';
-    $('q-liste').innerHTML = liste.map(j => `<button type="button" data-a="inscrit" data-nom="${h(j.nom)}" class="min-h-[48px] max-w-full break-words rounded-full border-2 border-lisere bg-nuit px-4 text-left text-xl font-extrabold leading-tight active:bg-prune ${sansAlcool(j) < SANS_MAX ? '' : 'opacity-50'}">${h(j.nom)} ${buvait(j) ? '<span class="text-or">jouait sans alcool</span>' : `<span class="font-semibold text-poudre">${dire(j)}</span>`}</button>`).join('');
+    const buvait = j => etat.mode === 'avec' && !complet(j) && j.parties.at(-1).mode === 'sans';
+    $('q-liste').innerHTML = liste.map(j => `<button type="button" data-a="inscrit" data-nom="${h(j.nom)}" class="min-h-[48px] max-w-full break-words rounded-full border-2 border-lisere bg-nuit px-4 text-left text-xl font-extrabold leading-tight active:bg-prune ${complet(j) ? 'opacity-50' : ''}">${h(j.nom)} ${buvait(j) ? '<span class="text-or">jouait sans alcool</span>' : `<span class="font-semibold text-poudre">${complet(j) ? 'limite atteinte' : signe(j.net)}</span>`}</button>`).join('');
   }
 
   function rendreBilan() {
@@ -2639,6 +2656,7 @@ dialog h2:focus-visible {
         <button type="button" data-a="corriger" data-id="${p.id}" class="flex min-h-[46px] w-full items-center gap-3 rounded-lg py-1 pl-[3.25rem] text-left text-base leading-tight active:bg-prune">
           <span class="min-w-0 flex-1 break-words">${h(p.verre.map(verser).join(' + ')) || 'Verre vide'}${p.bu ? '' : ' <b class="font-extrabold text-no">abandon</b>'}</span>
           ${p.avis === null ? '' : `<span class="flex items-center gap-1 text-lg font-extrabold text-or"><span class="sr-only">Note\u00a0: </span>${nombre(p.avis)}${svg(TRACES.etoile, 'h-4 w-4 fill-current')}</span>`}
+          <b class="min-w-[1.4rem] text-right text-xl font-extrabold leading-none ${p.bu ? 'text-yes' : 'text-no'}"><span class="sr-only">Gain\u00a0: </span>${signe(rendu(p) - MISE)}</b>
           ${svg(TRACES.modifier, 'h-4 w-4 shrink-0 text-poudre')}<span class="sr-only">Corriger</span>
         </button>`).join('')}
       </li>`).join('');
@@ -2708,8 +2726,8 @@ dialog h2:focus-visible {
       return;
     }
     const connu = joueurs().find(j => pareil(j, { nom }));
-    if (sansAlcool(connu) >= SANS_MAX) {
-      refuser(`${connu.nom} a déjà fait ses ${SANS_MAX} parties sans alcool.`);
+    if (complet(connu)) {
+      refuser(`${connu.nom} a déjà ${etat.mode === 'avec' ? `eu ses ${LIMITES.avec} verres avec` : `fait ses ${LIMITES.sans} parties sans`} alcool.`);
       return;
     }
     const departs = etat.ingredients.filter(estDepart);
@@ -2725,7 +2743,7 @@ dialog h2:focus-visible {
 
   const lireAvis = x => (x === '' ? null : Number(x));
 
-  const direDerniere = nom => (sansAlcool(joueurs().find(j => pareil(j, { nom }))) === SANS_MAX - 1 ? " C'était sa dernière partie sans alcool." : '');
+  const direDerniere = nom => (faites(joueurs().find(j => pareil(j, { nom }))) < LIMITES[etat.mode] - 1 ? '' : ` C'était ${etat.mode === 'avec' ? 'son dernier verre avec' : 'sa dernière partie sans'} alcool.`);
 
   function demanderNote() {
     const { joueur } = etat.partie;
@@ -2815,14 +2833,13 @@ dialog h2:focus-visible {
     rendre();
   }
 
-  const texteExport = () => JSON.stringify({ version: 3, ingredients: etat.ingredients }, null, 1);
+  const texteExport = () => JSON.stringify({ version: VERSION, ingredients: etat.ingredients }, null, 1);
 
   function importer(texte) {
     let liste = [];
     try {
       const brut = JSON.parse(texte);
-      liste = (Array.isArray(brut) ? brut : brut.ingredients).map(nettoyer).filter(Boolean);
-      if (brut.version !== 3) liste = moderniser(liste);
+      liste = moderniser((Array.isArray(brut) ? brut : brut.ingredients).map(nettoyer).filter(Boolean), brut.version);
     } catch { }
     $('import-erreur').hidden = liste.length > 0;
     if (!liste.length) return;

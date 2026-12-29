@@ -1,4 +1,4 @@
-const CACHE = 'yes-or-no-4420e8182d';
+const CACHE = 'yes-or-no-064e3ae99b';
 const ATTENTE = 2000;
 
 addEventListener('install', e => e.waitUntil((async () => {
