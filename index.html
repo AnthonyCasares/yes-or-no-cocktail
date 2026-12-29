@@ -1034,9 +1034,6 @@ select.champ {
 .whitespace-nowrap {
   white-space: nowrap;
 }
-.text-balance {
-  text-wrap: balance;
-}
 .break-words {
   overflow-wrap: break-word;
 }
@@ -1782,9 +1779,6 @@ dialog h2:focus-visible {
   .couche\:text-\[1\.9rem\] {
     font-size: 1.9rem;
   }
-  .couche\:leading-none {
-    line-height: 1;
-  }
 }
 @media (orientation: portrait) and (max-height: 650px) {
   .court\:hidden {
@@ -1911,7 +1905,6 @@ dialog h2:focus-visible {
         </button>
         <p id="vide" class="mt-4 text-center text-or" hidden>Ajoute d'abord des ingrédients pour ce mode dans l'onglet Ingrédients.</p>
       </div>
-      <p class="text-balance text-center text-base leading-tight text-poudre couche:leading-none">Demande les allergies avant de lancer.</p>
     </div>
   </main>
 
@@ -2120,7 +2113,7 @@ dialog h2:focus-visible {
   const TOURS_MAX = 6;
   const ALCOOLS_MAX = 2;
   const DURS_MIN = 2;
-  const LIMITES = { avec: 3, sans: 2 };
+  const SANS_MAX = 2;
   const SOFTS_MAX = 2;
   const CLE = 'yes-or-no-cocktail';
   const VERSION = 4;
@@ -2390,8 +2383,8 @@ dialog h2:focus-visible {
 
   const jouees = () => etat.parties.filter(p => !p.efface);
   const rendu = p => (p.bu ? MISE + p.niveau - 1 : 0);
-  const faites = j => (j ? j.parties.filter(p => p.mode === etat.mode).length : 0);
-  const complet = j => faites(j) >= LIMITES[etat.mode];
+  const sansAlcool = j => (etat.mode === 'sans' && j ? j.parties.filter(p => p.mode === 'sans').length : 0);
+  const complet = j => sansAlcool(j) >= SANS_MAX;
 
   function caisse() {
     const recu = jouees().length * MISE;
@@ -2530,7 +2523,7 @@ dialog h2:focus-visible {
     const gain = (titre, n, detail) => [titre, pieces(MISE + n), nbPieces(MISE + n), detail];
     const cartes = etat.mode === 'avec'
       ? [gain('Niveau 1', 1, '0 ou 1 truc dur'), gain('Niveau 2', 2, `${DURS_MIN} ou ${YES_MAX} trucs durs`)]
-      : [gain("S'il boit tout", 1, 'sa mise + 1'), ['Limite', '&nbsp;', `${LIMITES.sans} parties`, 'par personne']];
+      : [gain("S'il boit tout", 1, 'sa mise + 1'), ['Limite', '&nbsp;', `${SANS_MAX} parties`, 'par personne']];
     $('gains').innerHTML = cartes.map(([titre, image, gros, detail]) => `
       <li class="panneau px-1 py-2.5 court:py-1 couche:py-0.5">
         <p class="text-base text-poudre">${titre}</p>
@@ -2631,7 +2624,7 @@ dialog h2:focus-visible {
       .sort((a, b) => b.parties.at(-1).id - a.parties.at(-1).id);
     $('q-inscrits').hidden = !liste.length;
     $('q-limite').hidden = true;
-    const buvait = j => etat.mode === 'avec' && !complet(j) && j.parties.at(-1).mode === 'sans';
+    const buvait = j => etat.mode === 'avec' && j.parties.at(-1).mode === 'sans';
     $('q-liste').innerHTML = liste.map(j => `<button type="button" data-a="inscrit" data-nom="${h(j.nom)}" class="min-h-[48px] max-w-full break-words rounded-full border-2 border-lisere bg-nuit px-4 text-left text-xl font-extrabold leading-tight active:bg-prune ${complet(j) ? 'opacity-50' : ''}">${h(j.nom)} ${buvait(j) ? '<span class="text-or">jouait sans alcool</span>' : `<span class="font-semibold text-poudre">${complet(j) ? 'limite atteinte' : signe(j.net)}</span>`}</button>`).join('');
   }
 
@@ -2735,7 +2728,7 @@ dialog h2:focus-visible {
     }
     const connu = joueurs().find(j => pareil(j, { nom }));
     if (complet(connu)) {
-      refuser(`${connu.nom} a déjà ${etat.mode === 'avec' ? `eu ses ${LIMITES.avec} verres avec` : `fait ses ${LIMITES.sans} parties sans`} alcool.`);
+      refuser(`${connu.nom} a déjà fait ses ${SANS_MAX} parties sans alcool.`);
       return;
     }
     const departs = etat.ingredients.filter(estDepart);
@@ -2751,7 +2744,7 @@ dialog h2:focus-visible {
 
   const lireAvis = x => (x === '' ? null : Number(x));
 
-  const direDerniere = nom => (faites(joueurs().find(j => pareil(j, { nom }))) < LIMITES[etat.mode] - 1 ? '' : ` C'était ${etat.mode === 'avec' ? 'son dernier verre avec' : 'sa dernière partie sans'} alcool.`);
+  const direDerniere = nom => (sansAlcool(joueurs().find(j => pareil(j, { nom }))) === SANS_MAX - 1 ? " C'était sa dernière partie sans alcool." : '');
 
   function demanderNote() {
     const { joueur } = etat.partie;
